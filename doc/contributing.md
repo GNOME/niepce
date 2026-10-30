@@ -15,6 +15,12 @@ oppression, excessive energy usage, excessive water usage, and unfair
 labour practice towards all the humans that are required for the
 training.
 
+In the dependencies the greatest care is done to avoid AI slop, but
+this is a tricky problem between choice made before the slopification,
+and the non disclosures. To summarise, choices will be made to not
+upgrade an existing dependency or add one that is considered being AI
+slop, in line with not accepting "AI" generated contributions.
+
 ## Building
 
 See [building](building.md).
