@@ -470,6 +470,7 @@ impl ModuleShell {
 
     pub fn on_content_will_change(&self, content: super::ContentView) {
         self.selection_controller.content_will_change(content);
+        self.gridview.display_none();
     }
 
     fn on_image_selected(&self, id: catalog::LibraryId) {

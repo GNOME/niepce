@@ -299,8 +299,14 @@ impl SelectionController {
         }
     }
 
-    pub fn content_will_change(&self, content: super::ContentView) {
+    /// Clear the selection.
+    fn clear(&self) {
         self.store.clear_content();
+        self.selected_ids.borrow_mut().clear();
+    }
+
+    pub fn content_will_change(&self, content: super::ContentView) {
+        self.clear();
         self.content.set(content);
     }
 
