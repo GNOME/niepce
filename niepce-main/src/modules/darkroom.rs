@@ -261,19 +261,12 @@ impl DarkroomModule {
             if file.metadata.is_some() {
                 return;
             }
-            file.metadata = Some((*metadata).clone());
+            file.metadata = Some(metadata.clone());
         }
-        let params = self.file.borrow().as_ref().map(|file| {
-            let params = self.params_for_metadata(file);
-            self.render_params.replace(Some(params.clone()));
-
-            let key = params.engine();
-            self.set_active_engine(Some(key));
-
+        if let Some(file) = self.file.borrow().as_ref() {
             self.need_reload.set(true);
-            params
-        });
-        self.reload_image(params);
+            self.updated_metadata(file);
+        }
     }
 
     pub fn on_lib_notification(&self, ln: &LibNotification) {
@@ -361,6 +354,21 @@ impl DarkroomModule {
         RenderParams::new_preview(file, engine, Size::default())
     }
 
+    /// Metadata for `file` were updated.
+    fn updated_metadata(&self, file: &catalog::LibFile) {
+        if file.metadata().is_some() {
+            let params = self.params_for_metadata(file);
+            self.render_params.replace(Some(params.clone()));
+
+            let key = params.engine();
+            self.set_active_engine(Some(key));
+
+            if self.need_reload.get() && self.active.get() {
+                self.reload_image(Some(params));
+            }
+        }
+    }
+
     pub fn set_image(&self, file: Option<&catalog::LibFile>) {
         self.need_reload.set(true);
         self.file.replace(file.cloned());
@@ -370,17 +378,7 @@ impl DarkroomModule {
                 self.worker
                     .send(RenderMsg::SetImage(Some(Box::new(file.clone()))))
             );
-            if file.metadata().is_some() {
-                let params = self.params_for_metadata(file);
-                self.render_params.replace(Some(params.clone()));
-
-                let key = params.engine();
-                self.set_active_engine(Some(key));
-
-                if self.need_reload.get() && self.active.get() {
-                    self.reload_image(Some(params));
-                }
-            }
+            self.updated_metadata(file);
         }
     }
 
