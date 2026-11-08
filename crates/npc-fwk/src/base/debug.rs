@@ -88,6 +88,14 @@ macro_rules! dbg_assert {
     }};
 }
 
+/// Output the backtrace at that location. This is expensive.
+#[macro_export]
+macro_rules! backtrace {
+    ( ) => {
+        $crate::dbg_out!("Backtrace:\n{}", std::backtrace::Backtrace::force_capture());
+    };
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -96,5 +104,6 @@ mod tests {
         err_out!("error {}", 69);
         trace_out!("trace {}", 666);
         dbg_assert!(false, "failed assert");
+        backtrace!();
     }
 }
