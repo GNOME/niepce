@@ -1,7 +1,7 @@
 /*
  * niepce - image.rs
  *
- * Copyright (C) 2023 Hubert Figuière
+ * Copyright (C) 2023-2026 Hubert Figuière
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -17,7 +17,6 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use crate::ffi;
@@ -77,7 +76,7 @@ impl InitialImage {
     where
         P: AsRef<Path>,
     {
-        cxx::let_cxx_string!(fname = path.as_ref().as_os_str().as_bytes());
+        let fname = path.as_ref().as_os_str().to_string_lossy();
         let mut err = 0_i32;
         let image = ffi::initial_image_load(&fname, is_raw, &mut err);
         if !image.is_null() {

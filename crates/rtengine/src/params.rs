@@ -1,7 +1,7 @@
 /*
  * niepce - params.rs
  *
- * Copyright (C) 2023-2024 Hubert Figuière
+ * Copyright (C) 2023-2026 Hubert Figuière
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -64,7 +64,7 @@ impl ProfileStore {
         metadata: &image::FramesMetaData,
         filename: &OsStr,
     ) -> PartialProfile {
-        cxx::let_cxx_string!(input_file = filename.as_encoded_bytes());
+        let input_file = filename.to_string_lossy();
         PartialProfile(unsafe { ffi::profile_store_load_dynamic_profile(metadata.0, &input_file) })
     }
 }

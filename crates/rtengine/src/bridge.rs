@@ -52,7 +52,7 @@ pub(crate) mod ffi {
         fn options_load();
         #[cxx_name = "InitialImage_load"]
         fn initial_image_load(
-            input_file: &CxxString,
+            input_file: &str,
             is_raw: bool,
             error_code: &mut i32,
         ) -> UniquePtr<InitialImage>;
@@ -90,7 +90,7 @@ pub(crate) mod ffi {
         /// Dereference a pointer.
         unsafe fn profile_store_load_dynamic_profile(
             metadata: *const FramesMetaData,
-            input_file: &CxxString,
+            input_file: &str,
         ) -> UniquePtr<PartialProfile>;
         fn image_io_width(image: &ImageIO) -> i32;
         fn image_io_height(image: &ImageIO) -> i32;

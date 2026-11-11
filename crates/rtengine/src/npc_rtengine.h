@@ -26,6 +26,10 @@
 #include "rtengine/profilestore.h"
 #include "rtgui/options.h"
 
+#if !NPC_BINDGEN
+#include "rust/cxx.h"
+#endif
+
 namespace rtengine {
 
   void init_();
@@ -36,10 +40,12 @@ namespace rtengine {
     Options::load(false);
   }
 
+#if !NPC_BINDGEN
   inline
-  std::unique_ptr<InitialImage> InitialImage_load (const std::string& fname, bool isRaw, int& errorCode) {
-    return std::unique_ptr<InitialImage>(InitialImage::load(fname, isRaw, &errorCode, nullptr));
+  std::unique_ptr<InitialImage> InitialImage_load(rust::Str fname, bool isRaw, int& errorCode) {
+    return std::unique_ptr<InitialImage>(InitialImage::load(Glib::ustring(std::string(fname)), isRaw, &errorCode, nullptr));
   }
+#endif
 
   inline
   void decrease_ref(InitialImage* image) {
@@ -72,11 +78,12 @@ namespace rtengine {
     ProcessingJob::destroy(job);
   }
 
+#if !NPC_BINDGEN
   inline
-  std::unique_ptr<procparams::PartialProfile> ProfileStore_load_dynamic_profile (const FramesMetaData* metadata, const std::string& input_file) {
-    return std::unique_ptr<procparams::PartialProfile>(ProfileStore::getInstance()->loadDynamicProfile(metadata, input_file));
+  std::unique_ptr<procparams::PartialProfile> ProfileStore_load_dynamic_profile (const FramesMetaData* metadata, rust::Str input_file) {
+    return std::unique_ptr<procparams::PartialProfile>(ProfileStore::getInstance()->loadDynamicProfile(metadata, std::string(input_file)));
   }
-
+#endif
 
   namespace procparams {
     using LcMode = LensProfParams::LcMode;
