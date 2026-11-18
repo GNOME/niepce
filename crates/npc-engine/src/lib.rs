@@ -23,8 +23,8 @@ pub mod library;
 pub mod libraryclient;
 pub mod metadata;
 
+pub use library::RenderError;
 pub use library::thumbnail_cache::ThumbnailCache;
-
 pub use metadata::xmp::xmp_manager;
 
 pub type NiepcePropertySet = npc_fwk::PropertySet<catalog::NiepcePropertyIdx>;

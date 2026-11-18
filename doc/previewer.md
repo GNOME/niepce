@@ -101,6 +101,7 @@ flowchart TD
     B -- No --> E[Render image]
     E --> E2{Success?}
     E2 -- Yes --> D[Save file in cache]
+    E2 -- No --> G
     D --> G
 ```
 

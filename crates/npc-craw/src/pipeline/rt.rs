@@ -21,7 +21,7 @@
 
 use npc_fwk::gdk_pixbuf;
 
-use npc_engine::{NiepcePropertyBag, catalog::NiepcePropertyIdx};
+use npc_engine::{NiepcePropertyBag, RenderError, catalog::NiepcePropertyIdx};
 use npc_fwk::toolkit::ImageBitmap;
 use npc_fwk::{dbg_out, err_out, on_err_out};
 
@@ -42,15 +42,14 @@ impl super::Pipeline for RtPipeline {
         self.0.height() as u32
     }
 
-    fn rendered_image(&self) -> Option<ImageBitmap> {
+    fn rendered_image(&self) -> Result<ImageBitmap, RenderError> {
         dbg_out!("Rt: rendering");
         self.0
             .process()
-            .map_err(|err| {
+            .inspect_err(|err| {
                 err_out!("Rt processing error {err}");
-                err
             })
-            .ok()
+            .map_err(|err| RenderError::Engine(err.to_string()))
     }
 
     // Rt doesn't care about orientation.

@@ -24,7 +24,7 @@ use std::cell::{Cell, RefCell};
 use gegl::Node as GeglNode;
 use npc_fwk::gdk_pixbuf;
 
-use npc_engine::{NiepcePropertyBag, catalog::NiepcePropertyIdx};
+use npc_engine::{NiepcePropertyBag, RenderError, catalog::NiepcePropertyIdx};
 use npc_fwk::MimeType;
 use npc_fwk::toolkit::ImageBitmap;
 use npc_fwk::toolkit::mimetype::{ImgFormat, MType};
@@ -294,7 +294,7 @@ impl super::Pipeline for NcrPipeline {
             .unwrap_or(0_i32) as u32
     }
 
-    fn rendered_image(&self) -> Option<ImageBitmap> {
+    fn rendered_image(&self) -> Result<ImageBitmap, RenderError> {
         let w = self.output_width();
         let h = self.output_height();
         dbg_out!("rendered image");
@@ -302,10 +302,10 @@ impl super::Pipeline for NcrPipeline {
         let success = self.to_buffer(buffer.as_mut_slice());
         dbg_out!("to buffer {success}");
         if success {
-            Some(ImageBitmap::new(buffer, w, h))
+            Ok(ImageBitmap::new(buffer, w, h))
         } else {
             err_out!("Failed to get buffer");
-            None
+            Err(RenderError::Buffer)
         }
     }
 

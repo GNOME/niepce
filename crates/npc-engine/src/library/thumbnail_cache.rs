@@ -28,6 +28,7 @@ use crate::library::notification::LibNotification::{
     FileStatusChanged, ImageRendered, ThumbnailLoaded,
 };
 use crate::library::notification::{FileStatusChange, LcChannel};
+use crate::library::previewer::RenderError;
 use crate::library::previewer::{Cache, RenderMsg, RenderParams, RenderSender, RenderType};
 use npc_fwk::base::Size;
 use npc_fwk::log;
@@ -87,20 +88,23 @@ fn check_file_status(id: catalog::LibraryId, path: &Path, sender: &LcChannel) {
 }
 
 /// Get a rendered preview
-fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Option<ImageBitmap> {
+fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Result<ImageBitmap, RenderError> {
     let libfile = &task.file;
     let filename = libfile.path().to_string_lossy();
     let dimensions = task.params.dimensions;
     let dimension = cmp::max(dimensions.w, dimensions.h);
     let digest = task.params.digest();
 
-    let rel_dest = cache.path_for_thumbnail(libfile.path(), libfile.id(), &digest)?;
+    let rel_dest = cache
+        .path_for_thumbnail(libfile.path(), libfile.id(), &digest)
+        .ok_or(RenderError::CachePath)?;
     let dest = cache.cache_dir().to_path_buf().join(rel_dest);
     log::trace!("Found preview entry {dest:?}");
     if dest.exists() {
         dbg_out!("found {filename} in the cache fs: {dest:?}");
         cache.hit(&filename, &digest);
-        return ImageBitmap::from_file(dest).ok();
+        return ImageBitmap::from_file(dest)
+            .map_err(|err| RenderError::BitmapError(err.to_string()));
     }
 
     if let Ok(cache_item) = cache.get(&filename, &digest) {
@@ -112,7 +116,8 @@ fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Option<ImageBi
             cache_item.target
         };
         if target.exists() {
-            return ImageBitmap::from_file(target).ok();
+            return ImageBitmap::from_file(target)
+                .map_err(|err| RenderError::BitmapError(err.to_string()));
         } else {
             dbg_out!("File is missing");
         }
@@ -133,26 +138,25 @@ fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Option<ImageBi
         let filename = filename.to_string();
         let id = task.file.id();
         on_err_out!(processor.send(RenderMsg::GetBitmap(Box::new(move |pix| {
+            if let Ok(pix) = &pix {
+                on_err_out!(pix.save_png(&dest));
+                on_err_out!(cache_sender.send(super::previewer::DbMessage::Put(
+                    filename.clone(),
+                    dimension,
+                    rendering.clone(),
+                    dest.to_string_lossy().to_string(),
+                )));
+            }
             if let Err(err) = toolkit::thread_context().block_on(sender.send(ImageRendered(
-                notification::ImageRendered {
-                    id,
-                    image: pix.clone(),
-                },
+                notification::ImageRendered { id, image: pix },
             ))) {
                 err_out!("Sending image rendered notification failed: {}", err);
             }
-            on_err_out!(pix.save_png(&dest));
-            on_err_out!(cache_sender.send(super::previewer::DbMessage::Put(
-                filename.clone(),
-                dimension,
-                rendering.clone(),
-                dest.to_string_lossy().to_string(),
-            )));
         }))));
     } else {
         err_out!("no processor");
     }
-    None
+    Err(RenderError::NoProcessor)
 }
 
 fn get_thumbnail(cache: &Cache, task: &Task, libfile: &LibFile) -> Option<Thumbnail> {
@@ -260,13 +264,16 @@ impl ThumbnailCache {
 
         match task.params.type_ {
             RenderType::Preview => {
-                if let Some(pix) = get_preview(cache, task, sender) {
+                let pix = get_preview(cache, task, sender);
+                if pix.is_ok() {
                     dbg_out!("Got the preview from the cache");
-                    if let Err(err) = toolkit::thread_context().block_on(sender.send(
-                        ImageRendered(notification::ImageRendered { id, image: pix }),
-                    )) {
-                        err_out!("Sending image rendered notification failed: {}", err);
-                    }
+                } else {
+                    err_out!("Error getting preview from the cache {:?}", pix);
+                }
+                if let Err(err) = toolkit::thread_context().block_on(sender.send(ImageRendered(
+                    notification::ImageRendered { id, image: pix },
+                ))) {
+                    err_out!("Sending image rendered notification failed: {}", err);
                 }
             }
             RenderType::Thumbnail => {

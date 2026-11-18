@@ -24,7 +24,7 @@ use npc_fwk::gdk_pixbuf;
 
 use npc_engine::library::{RenderMsg, RenderParams};
 use npc_engine::{
-    NiepcePropertyBag,
+    NiepcePropertyBag, RenderError,
     catalog::{self, NiepcePropertyIdx},
 };
 use npc_fwk::base::{PropertyValue, Worker, WorkerImpl, WorkerStatus};
@@ -75,8 +75,12 @@ impl RenderImpl {
         }
     }
 
-    fn render(&self, state: &RendererState) -> Option<ImageBitmap> {
-        state.pipeline.as_ref()?.rendered_image()
+    fn render(&self, state: &RendererState) -> Result<ImageBitmap, RenderError> {
+        state
+            .pipeline
+            .as_ref()
+            .ok_or(RenderError::NoPipeline)?
+            .rendered_image()
     }
 }
 
@@ -118,9 +122,7 @@ impl WorkerImpl for RenderImpl {
                 }
             }
             GetBitmap(callback) => {
-                if let Some(bitmap) = self.render(state) {
-                    callback(bitmap);
-                }
+                callback(self.render(state));
             }
         };
 

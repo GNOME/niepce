@@ -24,15 +24,15 @@ mod rt;
 
 use npc_fwk::gdk_pixbuf;
 
-use npc_engine::NiepcePropertyBag;
 use npc_engine::library::RenderEngine;
+use npc_engine::{NiepcePropertyBag, RenderError};
 use npc_fwk::toolkit::ImageBitmap;
 
 /// Pipeline trait.
 pub(crate) trait Pipeline {
     fn output_width(&self) -> u32;
     fn output_height(&self) -> u32;
-    fn rendered_image(&self) -> Option<ImageBitmap>;
+    fn rendered_image(&self) -> Result<ImageBitmap, RenderError>;
     fn reload(&self, path: &str, props: NiepcePropertyBag);
     /// Set a placeholder to display.
     fn set_placeholder(&self, placeholder: gdk_pixbuf::Pixbuf);

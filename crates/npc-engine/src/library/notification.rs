@@ -78,7 +78,7 @@ pub struct Thumbnail {
 #[derive(Clone, Debug)]
 pub struct ImageRendered {
     pub id: LibraryId,
-    pub image: ImageBitmap,
+    pub image: Result<ImageBitmap, crate::RenderError>,
 }
 
 #[derive(Clone, Debug)]

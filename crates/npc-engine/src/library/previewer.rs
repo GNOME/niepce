@@ -43,6 +43,22 @@ impl ParamDigest for Size {
     }
 }
 
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum RenderError {
+    #[error("{0}")]
+    Engine(String),
+    #[error("Bitmap error: {0}")]
+    BitmapError(String),
+    #[error("Buffer creation failed")]
+    Buffer,
+    #[error("No Pipeline")]
+    NoPipeline,
+    #[error("No Processor")]
+    NoProcessor,
+    #[error("Cache path")]
+    CachePath,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// Render Engine.
 pub enum RenderEngine {
@@ -116,7 +132,7 @@ pub enum RenderMsg {
     /// Reload with processing params
     Reload(Option<RenderParams>),
     /// Get the bitmap and call the lambda with the result.
-    GetBitmap(Box<dyn Fn(ImageBitmap) + Send>),
+    GetBitmap(Box<dyn Fn(Result<ImageBitmap, RenderError>) + Send>),
 }
 
 /// The sender type for renderers.

@@ -32,6 +32,7 @@ use npc_fwk::{adw, gtk4};
 use crate::niepce::ui::LibraryModule;
 use image_canvas::ImageCanvas;
 use npc_craw::{RenderImpl, RenderWorker};
+use npc_engine::RenderError;
 use npc_engine::catalog::NiepcePropertyIdx as Npi;
 use npc_engine::catalog::{self, LibMetadata, LibraryId};
 use npc_engine::library::notification::{ImageRendered, LibNotification, MetadataChange};
@@ -179,9 +180,8 @@ impl DarkroomModule {
     /// Show the toast indicating loading for `path`
     fn show_loading_toast(&self, path: &std::path::Path) {
         // Make sure the current one is dismissed.
-        if let Some(ref toast) = *self.loading_toast.borrow() {
-            toast.dismiss();
-        }
+        self.remove_loading_toast();
+
         let toast = adw::Toast::new(&if let Some(filename) =
             path.file_name().map(|s| s.to_string_lossy())
         {
@@ -190,6 +190,16 @@ impl DarkroomModule {
         } else {
             i18n("Loading...")
         });
+        toast.set_timeout(0);
+        self.loading_toast.replace(Some(toast.clone()));
+        self.overlay.add_toast(toast);
+    }
+
+    /// Display rendering error.
+    fn rendering_error(&self, error: &RenderError) {
+        self.remove_loading_toast();
+        // Note to translators: {} is replaced by the error message
+        let toast = adw::Toast::new(&i18n_format!("Error loading: {}", error));
         toast.set_timeout(0);
         self.loading_toast.replace(Some(toast.clone()));
         self.overlay.add_toast(toast);
@@ -215,11 +225,18 @@ impl DarkroomModule {
 
     /// We received a rendered image.
     fn rendered_image_received(&self, rendered: &ImageRendered) {
-        dbg_out!("Got bitmap");
+        dbg_out!("Got bitmap is ok {}", rendered.image.is_ok());
         if self.is_current_file_id(rendered.id) {
-            let b = rendered.image.clone();
-            self.imagecanvas.set_image(b);
-            self.remove_loading_toast();
+            match &rendered.image {
+                Ok(b) => {
+                    self.imagecanvas.set_image(b.clone());
+                    self.remove_loading_toast();
+                }
+                Err(err) => {
+                    dbg_out!("rendering error {err:?}");
+                    self.rendering_error(err);
+                }
+            }
         } else {
             dbg_out!("Received bitmap for {}, not the current", rendered.id);
         }
