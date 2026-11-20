@@ -58,6 +58,10 @@
         {
             "name": "libraw",
             "config-opts": [
+                "--enable-jpeg",
+                "--enable-lcms",
+                "--enable-openmp",
+                "--enable-zlib",
                 "--disable-static"
             ],
             "cleanup": [
