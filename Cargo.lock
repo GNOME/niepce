@@ -2893,6 +2893,7 @@ dependencies = [
  "bindgen 0.72.1",
  "cxx",
  "cxx-build",
+ "env_logger",
  "npc-fwk",
  "num_enum",
  "system-deps 7.0.8",

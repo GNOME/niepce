@@ -1,7 +1,7 @@
 /*
  * niepce - bin/rtengine.rs
  *
- * Copyright (C) 2023 Hubert Figuière
+ * Copyright (C) 2023-2026 Hubert Figuière
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -20,6 +20,8 @@
 use rtengine::RtEngine;
 
 fn main() {
+    env_logger::init();
+
     let mut args = std::env::args();
     if args.len() < 2 {
         println!("Filename is needed");
