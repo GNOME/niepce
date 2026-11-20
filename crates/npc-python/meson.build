@@ -6,6 +6,7 @@ npc_python_blueprints = custom_target('npc-python-blueprints',
   command: [find_program('blueprint-compiler'), 'batch-compile', '@OUTPUT@', '@CURRENT_SOURCE_DIR@', '@INPUT@'],
 )
 
+dependency('gtksourceview-5')
 
 # The bundle is needed for Rust executables.
 npc_python_resources_bundle = gnome.compile_resources(
