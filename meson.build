@@ -110,11 +110,15 @@ config_h = configure_file(
   configuration: global_conf
 )
 
+# Path where the DSO for the app will be installed.
+npclibdir = pkgdatadir / 'lib'
+
 rust_inc = include_directories('.')
 cargo_target_dir = meson.project_build_root() / 'target'
 cargo_env = [
   'CARGO_HOME=' + meson.project_build_root() / 'cargo-home',
   'CARGO_TARGET_DIR=' + cargo_target_dir,
+  'RPATH=' + npclibdir,
 ]
 
 # We need to set the libs to build with the sanitizer.

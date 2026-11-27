@@ -7,16 +7,16 @@ fmt_deps = dependency('fmt')
 iptcdata_deps = dependency('libiptcdata')
 lcms2_deps = dependency('lcms2')
 lensfun_deps = dependency('lensfun')
-libraw_deps = dependency('libraw')
+libraw_deps = dependency('libraw_r')
 # The needed for the C++ tests.
 png16_deps = dependency('libpng16')
 tiff_deps = dependency('libtiff-4')
 jpeg_deps = dependency('libjpeg')
 expat_deps = dependency('expat')
-fftw3f = dependency('fftw3f')
+fftw3f_deps = dependency('fftw3f')
 zlib_deps = dependency('zlib')
 
-rtdatadir = datadir / 'niepce' / 'rawtherapee'
+rtdatadir = pkgdatadir / 'rawtherapee'
 install_data(
   'RawTherapee/rtengine/camconst.json',
 
@@ -329,7 +329,7 @@ configure_file(
   output: 'npc_rtconfig.h'
 )
 
-rtengine = static_library(
+rtengine = shared_library(
   'rtengine',
 
   'RawTherapee/rtengine/alpha.cc',
@@ -478,5 +478,24 @@ rtengine = static_library(
     'RawTherapee' / 'rtengine',
     'RawTherapee'
   ],
-  dependencies: [ glibmm_deps, giomm_deps, cairomm_deps, iptcdata_deps, lcms2_deps, lensfun_deps, libraw_deps, openmp_deps, exiv2_deps, fmt_deps ],
+  dependencies: [
+    glibmm_deps,
+    giomm_deps,
+    cairomm_deps,
+    iptcdata_deps,
+    lcms2_deps,
+    lensfun_deps,
+    libraw_deps,
+    openmp_deps,
+    exiv2_deps,
+    expat_deps,
+    fftw3f_deps,
+    fmt_deps,
+    jpeg_deps,
+    png16_deps,
+    tiff_deps,
+    zlib_deps
+  ],
+  install: true,
+  install_dir: npclibdir,
 )
