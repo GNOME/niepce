@@ -19,6 +19,8 @@
 
 /*! RawTherapee engine pipeline */
 
+use gegl::Node as GeglNode;
+
 use npc_fwk::gdk_pixbuf;
 
 use npc_engine::{NiepcePropertyBag, RenderError, catalog::NiepcePropertyIdx};
@@ -29,6 +31,17 @@ pub(crate) struct RtPipeline(rtengine::RtEngine);
 
 impl RtPipeline {
     pub(crate) fn new() -> Self {
+        // HACK warning. Some weird bug cause libraw to malfunction.
+        // A static table for TIFF parsing,
+        // `LibRaw::tagtype_dataunit_bytes`, seems to be improperly
+        // initialised causing LibRaw IO error.  Analysis show that
+        // loading the GeglNode that uses libraw will fix that even
+        // for rtengine.
+        //
+        // This is the workaround: load the gegl:raw-load node.
+        let node = GeglNode::new();
+        let _ = node.new_child(Some("gegl:raw-load"), &[]);
+        // end of hack.
         Self(rtengine::RtEngine::new())
     }
 }
