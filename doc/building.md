@@ -66,7 +66,7 @@ build the flatpak.
 
 ```shell
 fenv gen flatpak/net.figuiere.Niepce.Devel.json
-fenv exec ninja -C _build install
+fenv exec -- ninja -C _build install
 ```
 
 Then you can run with `fenv run`.
@@ -79,7 +79,7 @@ the flatpak manifest.
 ## Build profile
 
 Pass `-Dprofile=` to meson to set the build profile. As a packager you
-want to pas `-Dprofile=release`.
+want to pass `-Dprofile=release`.
 
 The default build profile is `development`. The other is
 `release`. The build profile `development` changes the following:
