@@ -153,10 +153,11 @@ fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Result<ImageBi
                 err_out!("Sending image rendered notification failed: {}", err);
             }
         }))));
+        Err(RenderError::NoCache)
     } else {
         err_out!("no processor");
+        Err(RenderError::NoProcessor)
     }
-    Err(RenderError::NoProcessor)
 }
 
 fn get_thumbnail(cache: &Cache, task: &Task, libfile: &LibFile) -> Option<Thumbnail> {
@@ -268,12 +269,17 @@ impl ThumbnailCache {
                 if pix.is_ok() {
                     dbg_out!("Got the preview from the cache");
                 } else {
-                    err_out!("Error getting preview from the cache {:?}", pix);
+                    dbg_out!("Didn't get preview from the cache {:?}", pix);
                 }
-                if let Err(err) = toolkit::thread_context().block_on(sender.send(ImageRendered(
-                    notification::ImageRendered { id, image: pix },
-                ))) {
-                    err_out!("Sending image rendered notification failed: {}", err);
+                match pix {
+                    Err(RenderError::NoCache) => {}
+                    _ => {
+                        if let Err(err) = toolkit::thread_context().block_on(sender.send(
+                            ImageRendered(notification::ImageRendered { id, image: pix }),
+                        )) {
+                            err_out!("Sending image rendered notification failed: {}", err);
+                        }
+                    }
                 }
             }
             RenderType::Thumbnail => {

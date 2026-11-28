@@ -55,6 +55,8 @@ pub enum RenderError {
     NoPipeline,
     #[error("No Processor")]
     NoProcessor,
+    #[error("Not in cache")]
+    NoCache,
     #[error("Cache path")]
     CachePath,
 }
