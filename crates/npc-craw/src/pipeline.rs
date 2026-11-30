@@ -25,7 +25,7 @@ mod rt;
 use npc_fwk::gdk_pixbuf;
 
 use npc_engine::library::RenderEngine;
-use npc_engine::{NiepcePropertyBag, RenderError};
+use npc_engine::{NiepcePropertyBag, NiepcePropertySet, RenderError};
 use npc_fwk::toolkit::ImageBitmap;
 
 /// Pipeline trait.
@@ -43,5 +43,13 @@ pub(crate) fn create(engine: RenderEngine) -> Option<Box<dyn Pipeline>> {
         RenderEngine::Thumbnailer => None,
         RenderEngine::Ncr => Some(Box::new(ncr::NcrPipeline::new())),
         RenderEngine::Rt => Some(Box::new(rt::RtPipeline::new())),
+    }
+}
+
+pub fn interesting_properties_for_pipeline(engine: RenderEngine) -> &'static NiepcePropertySet {
+    match engine {
+        RenderEngine::Thumbnailer => unreachable!(),
+        RenderEngine::Ncr => ncr::NcrPipeline::interesting_properties(),
+        RenderEngine::Rt => rt::RtPipeline::interesting_properties(),
     }
 }

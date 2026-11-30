@@ -24,7 +24,9 @@ use std::cell::{Cell, RefCell};
 use gegl::Node as GeglNode;
 use npc_fwk::gdk_pixbuf;
 
-use npc_engine::{NiepcePropertyBag, RenderError, catalog::NiepcePropertyIdx};
+use npc_engine::{
+    NiepcePropertyBag, NiepcePropertySet, RenderError, catalog::NiepcePropertyIdx as Npi,
+};
 use npc_fwk::MimeType;
 use npc_fwk::toolkit::ImageBitmap;
 use npc_fwk::toolkit::mimetype::{ImgFormat, MType};
@@ -68,6 +70,14 @@ impl Default for PipelineState {
             pixbuf_cache: None,
         }
     }
+}
+
+lazy_static::lazy_static! {
+
+    static ref PROPERTIES: NiepcePropertySet = NiepcePropertySet::from([
+        Npi::TiffOrientation,
+        Npi::NiepceIsRaw,
+    ]);
 }
 
 pub(crate) struct NcrPipeline {
@@ -273,6 +283,10 @@ impl NcrPipeline {
     }
 
     fn signal_update(&self) {}
+
+    pub(crate) fn interesting_properties() -> &'static NiepcePropertySet {
+        &PROPERTIES
+    }
 }
 
 impl super::Pipeline for NcrPipeline {
@@ -319,7 +333,7 @@ impl super::Pipeline for NcrPipeline {
             return;
         }
         let is_raw = props
-            .get(&NiepcePropertyIdx::NiepceIsRaw)
+            .get(&Npi::NiepceIsRaw)
             .and_then(|v| v.boolean())
             .unwrap_or(false);
         let load_file = if !is_raw {
@@ -341,7 +355,7 @@ impl super::Pipeline for NcrPipeline {
             self.load_dcraw(path)
         };
         let orientation = props
-            .get(&NiepcePropertyIdx::TiffOrientation)
+            .get(&Npi::TiffOrientation)
             .and_then(|v| v.integer())
             .unwrap_or(0);
         self.reload_node(load_file, orientation as u32);

@@ -17,6 +17,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+use npc_engine::{NiepcePropertyBag, catalog::NiepcePropertyIdx as Npi};
+use npc_fwk::PropertyValue;
 use rtengine::RtEngine;
 
 fn main() {
@@ -34,7 +36,9 @@ fn main() {
     let filename = args.next().expect("Expect an argument");
 
     let engine = RtEngine::new();
-    if engine.set_file(filename, true /* is_raw */).is_err() {
+    let mut props = NiepcePropertyBag::default();
+    props.set_value(Npi::NiepceIsRaw, PropertyValue::Boolean(true));
+    if engine.set_file(filename, props).is_err() {
         std::process::exit(3);
     }
 

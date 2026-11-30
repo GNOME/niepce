@@ -29,6 +29,8 @@ use std::sync::Once;
 
 use num_enum::FromPrimitive;
 
+use npc_engine::{NiepcePropertyBag, catalog::NiepcePropertyIdx as Npi};
+use npc_fwk::dbg_out;
 use npc_fwk::toolkit::ImageBitmap;
 
 pub use bridge::LcMode;
@@ -116,13 +118,19 @@ fn init_engine() {
 struct EngineState {
     input_file: OsString,
     initial_image: Option<image::InitialImage>,
+    props: NiepcePropertyBag,
 }
 
 impl EngineState {
-    fn new(initial_image: Option<image::InitialImage>, input_file: OsString) -> EngineState {
+    fn new(
+        initial_image: Option<image::InitialImage>,
+        input_file: OsString,
+        props: NiepcePropertyBag,
+    ) -> EngineState {
         Self {
             initial_image,
             input_file,
+            props,
         }
     }
 }
@@ -157,14 +165,19 @@ impl RtEngine {
     }
 
     /// Set the file process
-    pub fn set_file<P>(&self, path: P, is_raw: bool) -> Result<()>
+    pub fn set_file<P>(&self, path: P, props: NiepcePropertyBag) -> Result<()>
     where
         P: AsRef<Path>,
     {
         let input_file = path.as_ref().as_os_str();
+        let is_raw = props
+            .get(&Npi::NiepceIsRaw)
+            .and_then(|v| v.boolean())
+            .unwrap_or(false);
         let state = EngineState::new(
             Some(image::InitialImage::load(&path, is_raw)?),
             input_file.to_os_string(),
+            props,
         );
         self.state.replace(Some(state));
         Ok(())
@@ -176,6 +189,7 @@ impl RtEngine {
         if let Some(ref mut state) = *self.state.borrow_mut()
             && let Some(ref mut image) = state.initial_image
         {
+            dbg_out!("props are {:?}", state.props);
             let mut proc_params = params::ProcParams::new();
             let raw_params =
                 params::ProfileStore::load_dynamic_profile(&image.meta_data(), &state.input_file);

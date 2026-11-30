@@ -367,8 +367,12 @@ impl DarkroomModule {
             }
             Some(e) => e,
         };
+        let interesting = npc_craw::interesting_properties_for_pipeline(engine);
+        let props = metadata
+            .map(|metadata| metadata.to_properties(interesting))
+            .unwrap_or_default();
 
-        RenderParams::new_preview(file, engine, Size::default())
+        RenderParams::new_preview(file, engine, Size::default(), props)
     }
 
     /// Metadata for `file` were updated.

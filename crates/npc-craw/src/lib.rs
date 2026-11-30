@@ -27,6 +27,7 @@ use npc_fwk::gtk4::prelude::*;
 
 use npc_fwk::dbg_out;
 
+pub use pipeline::interesting_properties_for_pipeline;
 pub use render_worker::{RenderImpl, RenderWorker};
 
 fn ncr_init() {

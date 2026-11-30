@@ -22,6 +22,7 @@ mod cache;
 use md5::Digest;
 use num_derive::{FromPrimitive, ToPrimitive};
 
+use crate::NiepcePropertyBag;
 use crate::catalog::{self, LibMetadata, NiepcePropertyIdx as Npi};
 use crate::metadata::xmp;
 pub(crate) use cache::{Cache, DbMessage};
@@ -176,6 +177,7 @@ pub struct RenderParams {
     /// Note for consistency if type is `RenderingType::Thumbnail` then
     /// dimensions should be a square.
     pub(super) dimensions: Size,
+    pub props: NiepcePropertyBag,
     id: catalog::LibraryId,
 }
 
@@ -185,6 +187,7 @@ impl RenderParams {
             type_: RenderType::Thumbnail,
             engine: RenderEngine::Thumbnailer,
             dimensions,
+            props: NiepcePropertyBag::default(),
             id,
         }
     }
@@ -193,6 +196,7 @@ impl RenderParams {
         file: &catalog::LibFile,
         engine: RenderEngine,
         dimensions: Size,
+        props: NiepcePropertyBag,
     ) -> RenderParams {
         let id = file.id();
         if file.metadata.is_none() {
@@ -202,6 +206,7 @@ impl RenderParams {
             type_: RenderType::Preview,
             engine,
             dimensions,
+            props,
             id,
         }
     }
@@ -233,6 +238,7 @@ impl RenderParams {
 #[cfg(test)]
 mod test {
     use super::{RenderEngine, RenderParams};
+    use crate::NiepcePropertyBag;
     use crate::catalog::LibFile;
     use npc_fwk::base::Size;
 
@@ -245,10 +251,18 @@ mod test {
             std::path::PathBuf::from("/tmp/image.jpg"),
             "image.jpg".into(),
         );
-        let preview1 =
-            RenderParams::new_preview(&file, RenderEngine::Ncr, Size { w: 1600, h: 1200 });
-        let preview2 =
-            RenderParams::new_preview(&file, RenderEngine::Rt, Size { w: 1600, h: 1200 });
+        let preview1 = RenderParams::new_preview(
+            &file,
+            RenderEngine::Ncr,
+            Size { w: 1600, h: 1200 },
+            NiepcePropertyBag::default(),
+        );
+        let preview2 = RenderParams::new_preview(
+            &file,
+            RenderEngine::Rt,
+            Size { w: 1600, h: 1200 },
+            NiepcePropertyBag::default(),
+        );
 
         assert_ne!(preview1.digest(), preview2.digest());
     }

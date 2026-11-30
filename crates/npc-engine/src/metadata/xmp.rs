@@ -28,7 +28,9 @@ pub const NIEPCE_XMP_NS_PREFIX: &str = "niepce";
 
 // PP3 associated properties in the Niepce namespace.
 pub(crate) const PP3_FOR_RAW: &str = "PP3ForRaw";
+pub(crate) const PP3_FOR_RAW_FILE: &str = "PP3ForRaw/niepce:PP3From";
 pub(crate) const PP3_FOR_JPEG: &str = "PP3ForJPEG";
+pub(crate) const PP3_FOR_JPEG_FILE: &str = "PP3ForJPEG/niepce:PP3From";
 pub(super) const PP3_DIGEST: &str = "PP3Digest";
 /// Date it was imported (ie from the PP3 file).
 pub(super) const PP3_IMPORTED: &str = "PP3Imported";

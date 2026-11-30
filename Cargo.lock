@@ -2234,6 +2234,7 @@ name = "npc-craw"
 version = "0.1.0"
 dependencies = [
  "gegl",
+ "lazy_static",
  "npc-engine",
  "npc-fwk",
  "rtengine",
@@ -2894,6 +2895,7 @@ dependencies = [
  "cxx",
  "cxx-build",
  "env_logger",
+ "npc-engine",
  "npc-fwk",
  "num_enum",
  "system-deps 7.0.8",

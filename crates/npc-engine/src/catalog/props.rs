@@ -59,7 +59,9 @@ pub enum NiepcePropertyIdx {
     NiepceRenderEngine,
     NiepceXmpPacket,
     NiepcePp3ForRaw,
+    NiepcePp3ForRawFile,
     NiepcePp3ForJpeg,
+    NiepcePp3ForJpegFile,
 
     NiepceIsAnalog,
 
@@ -134,7 +136,9 @@ lazy_static! {
             NiepcePropertyIdx::NiepceFlag => (xmp::NIEPCE_XMP_NAMESPACE, "Flag"),
             NiepcePropertyIdx::NiepceRenderEngine => (xmp::NIEPCE_XMP_NAMESPACE, "RenderEngine"),
             NiepcePropertyIdx::NiepcePp3ForRaw => (xmp::NIEPCE_XMP_NAMESPACE, xmp::PP3_FOR_RAW),
+            NiepcePropertyIdx::NiepcePp3ForRawFile => (xmp::NIEPCE_XMP_NAMESPACE, xmp::PP3_FOR_RAW_FILE),
             NiepcePropertyIdx::NiepcePp3ForJpeg => (xmp::NIEPCE_XMP_NAMESPACE, xmp::PP3_FOR_JPEG),
+            NiepcePropertyIdx::NiepcePp3ForJpegFile => (xmp::NIEPCE_XMP_NAMESPACE, xmp::PP3_FOR_JPEG_FILE),
             NiepcePropertyIdx::NiepceIsAnalog => (xmp::NIEPCE_XMP_NAMESPACE, xmp::IS_ANALOG),
         };
 

@@ -23,11 +23,24 @@ use gegl::Node as GeglNode;
 
 use npc_fwk::gdk_pixbuf;
 
-use npc_engine::{NiepcePropertyBag, RenderError, catalog::NiepcePropertyIdx};
+use npc_engine::{
+    NiepcePropertyBag, NiepcePropertySet, RenderError, catalog::NiepcePropertyIdx as Npi,
+};
 use npc_fwk::toolkit::ImageBitmap;
 use npc_fwk::{dbg_out, err_out, on_err_out};
 
 pub(crate) struct RtPipeline(rtengine::RtEngine);
+
+lazy_static::lazy_static! {
+    static ref PROPERTIES: NiepcePropertySet = NiepcePropertySet::from([
+        Npi::TiffOrientation,
+        Npi::NiepceIsRaw,
+        Npi::NiepcePp3ForRaw,
+        Npi::NiepcePp3ForRawFile,
+        Npi::NiepcePp3ForJpeg,
+        Npi::NiepcePp3ForJpegFile,
+    ]);
+}
 
 impl RtPipeline {
     pub(crate) fn new() -> Self {
@@ -43,6 +56,10 @@ impl RtPipeline {
         let _ = node.new_child(Some("gegl:raw-load"), &[]);
         // end of hack.
         Self(rtengine::RtEngine::new())
+    }
+
+    pub(crate) fn interesting_properties() -> &'static NiepcePropertySet {
+        &PROPERTIES
     }
 }
 
@@ -67,11 +84,7 @@ impl super::Pipeline for RtPipeline {
 
     // Rt doesn't care about orientation.
     fn reload(&self, path: &str, props: NiepcePropertyBag) {
-        let is_raw = props
-            .get(&NiepcePropertyIdx::NiepceIsRaw)
-            .and_then(|v| v.boolean())
-            .unwrap_or(false);
-        on_err_out!(self.0.set_file(path, is_raw));
+        on_err_out!(self.0.set_file(path, props));
     }
 
     fn set_placeholder(&self, _placeholder: gdk_pixbuf::Pixbuf) {}
