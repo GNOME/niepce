@@ -30,7 +30,6 @@ use std::sync::Once;
 use num_enum::FromPrimitive;
 
 use npc_engine::{NiepcePropertyBag, catalog::NiepcePropertyIdx as Npi};
-use npc_fwk::dbg_out;
 use npc_fwk::toolkit::ImageBitmap;
 
 pub use bridge::LcMode;
@@ -99,6 +98,8 @@ pub enum Error {
     Exception(#[from] cxx::Exception),
     #[error("No image to process")]
     NoImage,
+    #[error("PP3 loading error")]
+    Pp3Loading,
     #[error("Unknow Error")]
     Unknown,
 }
@@ -189,13 +190,28 @@ impl RtEngine {
         if let Some(ref mut state) = *self.state.borrow_mut()
             && let Some(ref mut image) = state.initial_image
         {
-            dbg_out!("props are {:?}", state.props);
+            let prop = if image.is_raw() {
+                Npi::NiepcePp3ForRawFile
+            } else {
+                Npi::NiepcePp3ForJpegFile
+            };
+            let pp3_file_name = state.props.get(&prop).and_then(|v| v.string());
             let mut proc_params = params::ProcParams::new();
-            let raw_params =
-                params::ProfileStore::load_dynamic_profile(&image.meta_data(), &state.input_file);
-            raw_params.apply_to(&mut proc_params, false);
-            proc_params.set_lcmode(LcMode::LENSFUNAUTOMATCH);
-
+            let mut loaded = false;
+            if let Some(pp3_file_name) = pp3_file_name
+                && let Some(pp3_dir) = std::path::PathBuf::from(&state.input_file).parent()
+            {
+                let pp3_path = pp3_dir.join(pp3_file_name);
+                loaded = proc_params.load(&pp3_path.to_string_lossy()).is_ok();
+            }
+            if !loaded {
+                let raw_params = params::ProfileStore::load_dynamic_profile(
+                    &image.meta_data(),
+                    &state.input_file,
+                );
+                raw_params.apply_to(&mut proc_params, false);
+                proc_params.set_lcmode(LcMode::LENSFUNAUTOMATCH);
+            }
             let job = processing::ProcessingJob::new(image, &proc_params, false);
             return job
                 .process_image(false)

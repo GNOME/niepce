@@ -86,6 +86,11 @@ impl InitialImage {
         }
     }
 
+    ///  Is the image raw?
+    pub fn is_raw(&self) -> bool {
+        unsafe { ffi::initial_image_is_raw(self.0.as_ptr()) }
+    }
+
     /// Get the metadata for the image.
     pub fn meta_data(&mut self) -> FramesMetaData {
         FramesMetaData(self.0.pin_mut().get_meta_data())

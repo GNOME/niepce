@@ -56,6 +56,8 @@ pub(crate) mod ffi {
             is_raw: bool,
             error_code: &mut i32,
         ) -> UniquePtr<InitialImage>;
+        #[cxx_name = "InitialImage_is_raw"]
+        unsafe fn initial_image_is_raw(image: *const InitialImage) -> bool;
         #[cxx_name = "getMetaData"]
         fn get_meta_data(&self) -> *const FramesMetaData;
         /// Takes ownership
@@ -119,6 +121,8 @@ pub(crate) mod ffi {
 
         #[cxx_name = "ProcParams_new"]
         fn proc_params_new() -> UniquePtr<ProcParams>;
+        #[cxx_name = "ProcParams_load"]
+        fn proc_params_load(params: Pin<&mut ProcParams>, filename: &str) -> i32;
         #[cxx_name = "ProcParams_set_lcmode"]
         /// Set the lens correction mode.
         fn proc_params_set_lcmode(params: Pin<&mut ProcParams>, mode: LcMode);

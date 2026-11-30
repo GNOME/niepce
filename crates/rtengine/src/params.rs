@@ -20,6 +20,7 @@
 use crate::LcMode;
 use crate::ffi;
 use crate::image;
+use crate::{Error, Result};
 
 use std::ffi::OsStr;
 
@@ -30,6 +31,15 @@ impl ProcParams {
     /// New empty ProcParams
     pub fn new() -> ProcParams {
         ProcParams(ffi::proc_params_new())
+    }
+
+    /// Load `filename` PP3. Return a `Error::Pp3Loading` in case of
+    /// error.
+    pub fn load(&mut self, filename: &str) -> Result<()> {
+        if ffi::proc_params_load(self.0.pin_mut(), filename) != 0 {
+            return Err(Error::Pp3Loading);
+        }
+        Ok(())
     }
 
     /// Set the lens correction mode.

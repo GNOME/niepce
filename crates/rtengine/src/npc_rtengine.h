@@ -1,7 +1,7 @@
 /*
  * niepce - npc_rtengine.h
  *
- * Copyright (C) 2023-2024 Hubert Figuière
+ * Copyright (C) 2023-2026 Hubert Figuière
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@
 #include <memory>
 #include <string>
 #include "rtengine/rtengine.h"
+#include "rtengine/imagesource.h"
 #include "rtengine/imageio.h"
 #include "rtengine/profilestore.h"
 #include "rtgui/options.h"
@@ -46,6 +47,14 @@ namespace rtengine {
     return std::unique_ptr<InitialImage>(InitialImage::load(Glib::ustring(std::string(fname)), isRaw, &errorCode, nullptr));
   }
 #endif
+
+  inline
+  bool InitialImage_is_raw(const InitialImage* image) {
+    if (dynamic_cast<const ImageSource*>(image)) {
+      return dynamic_cast<const ImageSource*>(image)->isRAW();
+    }
+    return false;
+  }
 
   inline
   void decrease_ref(InitialImage* image) {
@@ -102,5 +111,13 @@ namespace rtengine {
     std::unique_ptr<procparams::ProcParams> ProcParams_new() {
       return std::make_unique<procparams::ProcParams>();
     }
+
+#if !NPC_BINDGEN
+    inline
+    int ProcParams_load(ProcParams& params, rust::Str file_name) {
+      return params.load(std::string(file_name));
+    }
+#endif
+
   }
 }
