@@ -134,6 +134,13 @@ impl Image {
                 let mut num = 0_i32;
                 let mut den = 0_i32;
                 ffi::metadatum_as_rational(datum, &mut num, &mut den);
+                // To avoid zero division, set the rational to be 0/1.
+                // This append for fnumber and aperture value when
+                // using adapted lenses.
+                if den == 0 {
+                    num = 0;
+                    den = 1;
+                }
                 num_rational::Ratio::new(num, den)
             })?)
     }
