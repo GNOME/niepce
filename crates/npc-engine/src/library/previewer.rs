@@ -26,23 +26,9 @@ use crate::NiepcePropertyBag;
 use crate::catalog::{self, LibMetadata, NiepcePropertyIdx as Npi};
 use crate::metadata::xmp;
 pub(crate) use cache::{Cache, DbMessage};
-use npc_fwk::base::Size;
+use npc_fwk::base::{ParamDigest, ParamDigester, Size};
 use npc_fwk::err_out;
 use npc_fwk::toolkit::ImageBitmap;
-
-type RenderDigest = md5::Md5;
-
-/// Trait for digest on the render params.
-trait ParamDigest {
-    fn digest_update(&self, digest: &mut RenderDigest);
-}
-
-impl ParamDigest for Size {
-    fn digest_update(&self, digest: &mut RenderDigest) {
-        digest.update(self.w.to_le_bytes());
-        digest.update(self.h.to_le_bytes());
-    }
-}
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RenderError {
@@ -123,7 +109,7 @@ impl RenderEngine {
 }
 
 impl ParamDigest for RenderEngine {
-    fn digest_update(&self, digest: &mut RenderDigest) {
+    fn digest_update(&self, digest: &mut ParamDigester) {
         digest.update(self.key().as_bytes());
     }
 }
@@ -163,7 +149,7 @@ impl RenderType {
 }
 
 impl ParamDigest for RenderType {
-    fn digest_update(&self, digest: &mut RenderDigest) {
+    fn digest_update(&self, digest: &mut ParamDigester) {
         digest.update(self.key().as_bytes());
     }
 }
@@ -224,10 +210,11 @@ impl RenderParams {
     }
 
     pub fn digest(&self) -> String {
-        let mut hasher = RenderDigest::new();
+        let mut hasher = ParamDigester::new();
         self.type_.digest_update(&mut hasher);
         self.engine.digest_update(&mut hasher);
         self.dimensions.digest_update(&mut hasher);
+        self.props.digest_update(&mut hasher);
         hasher.update(self.id.to_le_bytes());
 
         let result = hasher.finalize();
@@ -237,9 +224,10 @@ impl RenderParams {
 
 #[cfg(test)]
 mod test {
-    use super::{RenderEngine, RenderParams};
+    use super::{Npi, RenderEngine, RenderParams};
     use crate::NiepcePropertyBag;
     use crate::catalog::LibFile;
+    use npc_fwk::PropertyValue;
     use npc_fwk::base::Size;
 
     #[test]
@@ -251,19 +239,40 @@ mod test {
             std::path::PathBuf::from("/tmp/image.jpg"),
             "image.jpg".into(),
         );
+        let preview0 = RenderParams::new_preview(
+            &file,
+            RenderEngine::Ncr,
+            Size { w: 1600, h: 1200 },
+            NiepcePropertyBag::default(),
+        );
         let preview1 = RenderParams::new_preview(
             &file,
             RenderEngine::Ncr,
             Size { w: 1600, h: 1200 },
             NiepcePropertyBag::default(),
         );
+        assert_eq!(preview0.digest(), preview1.digest());
+
         let preview2 = RenderParams::new_preview(
             &file,
             RenderEngine::Rt,
             Size { w: 1600, h: 1200 },
             NiepcePropertyBag::default(),
         );
-
         assert_ne!(preview1.digest(), preview2.digest());
+
+        let preview3 = RenderParams::new_preview(
+            &file,
+            RenderEngine::Ncr,
+            Size { w: 1920, h: 1080 },
+            NiepcePropertyBag::default(),
+        );
+        assert_ne!(preview0.digest(), preview3.digest());
+
+        let mut props = NiepcePropertyBag::default();
+        props.set_value(Npi::NiepceIsRaw, PropertyValue::Boolean(true));
+        let preview4 =
+            RenderParams::new_preview(&file, RenderEngine::Ncr, Size { w: 1920, h: 1080 }, props);
+        assert_ne!(preview3.digest(), preview4.digest());
     }
 }

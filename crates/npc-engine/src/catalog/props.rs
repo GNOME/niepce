@@ -109,6 +109,12 @@ impl TryFrom<u32> for NiepcePropertyIdx {
     }
 }
 
+impl num_traits::AsPrimitive<u32> for NiepcePropertyIdx {
+    fn as_(self) -> u32 {
+        self as u32
+    }
+}
+
 lazy_static! {
     pub static ref PROP_TO_XMP_MAP: std::collections::HashMap<NiepcePropertyIdx, (&'static str, &'static str)> = {
         let mut map = hashmap! {

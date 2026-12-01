@@ -2297,6 +2297,7 @@ dependencies = [
  "mime_guess",
  "multimap",
  "nix",
+ "num-derive",
  "num-traits",
  "once_cell",
  "serde",
