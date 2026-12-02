@@ -92,7 +92,7 @@ impl LibraryClient {
         self.catalog_file.parent()
     }
 
-    pub fn get_trash_id(&self) -> LibraryId {
+    pub fn trash_id(&self) -> LibraryId {
         self.trash_id.load(atomic::Ordering::Relaxed)
     }
 

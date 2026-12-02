@@ -93,7 +93,7 @@ pub fn move_files_to_trash<T>(
 ) where
     T: AppController,
 {
-    let trash_folder = client.get_trash_id();
+    let trash_folder = client.trash_id();
     let client_undo = client.clone();
     let client_redo = client.clone();
     let files1 = files.to_vec();
