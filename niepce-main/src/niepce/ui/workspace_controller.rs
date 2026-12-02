@@ -574,6 +574,11 @@ impl WorkspaceController {
                     client.query_folder_content(id);
                     ContentView::Folder(id)
                 }
+                TreeItemType::Trash => {
+                    let trash_id = client.get_trash_id();
+                    client.query_folder_content(trash_id);
+                    ContentView::Folder(trash_id)
+                }
                 TreeItemType::Keyword => {
                     client.query_keyword_content(id);
                     ContentView::Keyword(id)
