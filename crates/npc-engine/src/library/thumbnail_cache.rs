@@ -29,7 +29,9 @@ use crate::library::notification::LibNotification::{
 };
 use crate::library::notification::{FileStatusChange, LcChannel};
 use crate::library::previewer::RenderError;
-use crate::library::previewer::{Cache, RenderMsg, RenderParams, RenderSender, RenderType};
+use crate::library::previewer::{
+    Cache, CacheItemStatus, RenderMsg, RenderParams, RenderSender, RenderType,
+};
 use npc_fwk::base::Size;
 use npc_fwk::log;
 use npc_fwk::toolkit;
@@ -140,13 +142,18 @@ fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Result<ImageBi
         on_err_out!(processor.send(RenderMsg::GetBitmap(Box::new(move |pix| {
             if let Ok(pix) = &pix {
                 on_err_out!(pix.save_png(&dest));
-                on_err_out!(cache_sender.send(super::previewer::DbMessage::Put(
-                    filename.clone(),
-                    dimension,
-                    rendering.clone(),
-                    dest.to_string_lossy().to_string(),
-                )));
             }
+            on_err_out!(cache_sender.send(super::previewer::DbMessage::Put(
+                filename.clone(),
+                dimension,
+                rendering.clone(),
+                if pix.is_ok() {
+                    CacheItemStatus::Ok
+                } else {
+                    CacheItemStatus::Error
+                },
+                dest.to_string_lossy().to_string(),
+            )));
             if let Err(err) = toolkit::thread_context().block_on(sender.send(ImageRendered(
                 notification::ImageRendered { id, image: pix },
             ))) {
@@ -165,8 +172,6 @@ fn get_thumbnail(cache: &Cache, task: &Task, libfile: &LibFile) -> Option<Thumbn
     let dimensions = task.params.dimensions;
     let dimension = cmp::max(dimensions.w, dimensions.h);
     let digest = task.params.digest();
-    // true if we found a cache entry but no file.
-    let mut is_missing = false;
 
     let rel_dest = cache.path_for_thumbnail(libfile.path(), libfile.id(), &digest)?;
     let dest = cache.cache_dir().to_path_buf().join(&rel_dest);
@@ -183,11 +188,12 @@ fn get_thumbnail(cache: &Cache, task: &Task, libfile: &LibFile) -> Option<Thumbn
         } else {
             cache_item.target
         };
-        if target.exists() {
+        if cache_item.status != CacheItemStatus::Ok {
+            return None;
+        } else if target.exists() {
             return Thumbnail::load(dest).ok();
         } else {
             dbg_out!("File is missing");
-            is_missing = true;
         }
     }
 
@@ -204,19 +210,23 @@ fn get_thumbnail(cache: &Cache, task: &Task, libfile: &LibFile) -> Option<Thumbn
         dimensions.h,
         Some(libfile.orientation()),
     );
-    if let Some(ref thumbnail) = thumbnail {
+    let status = if let Some(thumbnail) = &thumbnail {
         thumbnail.save_png(&dest);
-        if !is_missing {
-            // We don't need to try to add it back
-            // XXX maybe should we update the create date if it was recreated?
-            cache.put(
-                &filename,
-                dimension,
-                task.params.clone(),
-                &rel_dest.to_string_lossy(),
-            );
-        }
-    }
+        CacheItemStatus::Ok
+    } else {
+        CacheItemStatus::Error
+    };
+    // If the entry already exist, it will be overridden in the database
+    // If we regenerated the entry due to a missing cached file it will
+    // be fresh. If it is in an error state then it will be added as such.
+    cache.put(
+        &filename,
+        dimension,
+        task.params.clone(),
+        status,
+        &rel_dest.to_string_lossy(),
+    );
+
     thumbnail
 }
 

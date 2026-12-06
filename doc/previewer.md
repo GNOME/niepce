@@ -29,6 +29,7 @@ CREATE TABLE cache_items (\
        dimension INTEGER,\
        render TEXT NOT NULL,\
        target TEXT NOT NULL,\
+       status INTEGER,\
        UNIQUE (path, dimension, render));\
 ```
 

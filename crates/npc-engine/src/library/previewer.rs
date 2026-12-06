@@ -25,7 +25,7 @@ use num_derive::{FromPrimitive, ToPrimitive};
 use crate::NiepcePropertyBag;
 use crate::catalog::{self, LibMetadata, NiepcePropertyIdx as Npi};
 use crate::metadata::xmp;
-pub(crate) use cache::{Cache, DbMessage};
+pub(crate) use cache::{Cache, CacheItemStatus, DbMessage};
 use npc_fwk::base::{ParamDigest, ParamDigester, Size};
 use npc_fwk::err_out;
 use npc_fwk::toolkit::ImageBitmap;

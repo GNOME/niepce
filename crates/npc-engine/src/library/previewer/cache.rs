@@ -22,13 +22,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::mpsc::SyncSender;
 
+use num_derive::FromPrimitive;
+use num_traits::FromPrimitive;
+
 use super::RenderParams;
 use crate::catalog;
 use npc_fwk::base::{Worker, WorkerImpl, WorkerStatus};
 use npc_fwk::{dbg_out, err_out, log, on_err_out};
 
 /// Schema version for the cache
-const DB_SCHEMA_VERSION: i32 = 1;
+const DB_SCHEMA_VERSION: i32 = 2;
 /// DB Schema
 const SCHEMA_CREATION: &str = "BEGIN;\
 CREATE TABLE admin (key TEXT NOT NULL, value TEXT);\
@@ -40,27 +43,54 @@ CREATE TABLE cache_items (\
        dimension INTEGER,\
        render TEXT NOT NULL,\
        target TEXT NOT NULL,\
+       status INTEGER,\
        UNIQUE (path, dimension, render) \
        ON CONFLICT REPLACE);\
 COMMIT;";
-/// Initial values: `kind` is 'cache' and 'version' is 1.
+/// Initial values: `kind` is 'cache' and 'version' is 2.
 const ADMIN_TABLE_INIT: &str = "INSERT INTO admin (key, value) \
                                  VALUES ('version', ?1), ('kind', 'cache');";
 
+#[derive(Clone, Copy, Debug, FromPrimitive, PartialEq)]
+#[repr(u32)]
+pub(crate) enum CacheItemStatus {
+    /// OK
+    Ok = 0,
+    /// Error when generating.
+    Error = 1,
+    /// Source file is missing
+    SourceMissing = 2,
+}
+
+impl rusqlite::types::FromSql for CacheItemStatus {
+    fn column_result(value: rusqlite::types::ValueRef<'_>) -> rusqlite::types::FromSqlResult<Self> {
+        value
+            .as_i64()
+            .and_then(|i| Self::from_i64(i).ok_or(rusqlite::types::FromSqlError::OutOfRange(i)))
+    }
+}
+
+impl rusqlite::types::ToSql for CacheItemStatus {
+    fn to_sql(&self) -> rusqlite::Result<rusqlite::types::ToSqlOutput<'_>> {
+        Ok(rusqlite::types::ToSqlOutput::from(*self as u32))
+    }
+}
+
 #[derive(Debug)]
-pub struct CacheItem {
+pub(crate) struct CacheItem {
     id: i64,
     _path: PathBuf,
     _last_access: i64,
     _created: i64,
     _dimension: i32,
     _render: String,
+    pub status: CacheItemStatus,
     pub target: PathBuf,
 }
 
 pub(crate) enum DbMessage {
     Init(PathBuf),
-    Put(String, u32, RenderParams, String),
+    Put(String, u32, RenderParams, CacheItemStatus, String),
     Get(String, String, SyncSender<catalog::LibResult<CacheItem>>),
     Hit(String, String),
 }
@@ -139,13 +169,14 @@ impl DbWorker {
         file: &str,
         size: u32,
         render: &RenderParams,
+        status: CacheItemStatus,
         dest: &str,
     ) -> catalog::LibResult<()> {
         let now = chrono::Utc::now().timestamp();
         if let Some(conn) = &*self.dbconn.borrow() {
             let mut stmt = conn.prepare_cached(
-                "INSERT INTO cache_items (path, last_access, created, dimension, render, target) \
-                                         VALUES (?1, ?2, ?3, ?4, ?5, ?6);",
+                "INSERT INTO cache_items (path, last_access, created, dimension, render, target, status) \
+                                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7);",
             )?;
             stmt.execute(rusqlite::params![
                 &file,
@@ -154,6 +185,7 @@ impl DbWorker {
                 size,
                 &render.key(),
                 &dest,
+                status,
             ])?;
 
             return Ok(());
@@ -193,7 +225,7 @@ impl DbWorker {
     fn get(&self, file: &str, digest: &str) -> catalog::LibResult<CacheItem> {
         if let Some(conn) = &*self.dbconn.borrow() {
             let mut stmt = conn.prepare_cached(
-                "SELECT id, path, last_access, created, dimension, render, target \
+                "SELECT id, path, last_access, created, dimension, render, target, status \
                                          FROM cache_items WHERE path = ?1 AND render = ?2;",
             )?;
             let mut results = stmt.query_map(rusqlite::params![file, digest], |row| {
@@ -204,6 +236,7 @@ impl DbWorker {
                     _created: row.get(3)?,
                     _dimension: row.get(4)?,
                     _render: row.get(5)?,
+                    status: row.get(7)?,
                     target: PathBuf::from(row.get::<usize, String>(6)?),
                 })
             })?;
@@ -236,8 +269,8 @@ impl WorkerImpl for DbWorker {
             DbMessage::Hit(p, d) => {
                 on_err_out!(self.hit(&p, &d));
             }
-            DbMessage::Put(p, d, r, dest) => {
-                on_err_out!(self.put(&p, d, &r, &dest));
+            DbMessage::Put(p, d, r, s, dest) => {
+                on_err_out!(self.put(&p, d, &r, s, &dest));
             }
             DbMessage::Get(p, d, r) => {
                 on_err_out!(r.send(self.get(&p, &d)));
@@ -302,12 +335,20 @@ impl Cache {
         receiver.recv().unwrap()
     }
 
-    pub fn put(&self, file: &str, dimension: u32, render: RenderParams, dest: &str) {
+    pub fn put(
+        &self,
+        file: &str,
+        dimension: u32,
+        render: RenderParams,
+        status: CacheItemStatus,
+        dest: &str,
+    ) {
         assert_ne!(dest.chars().next(), Some('/'));
         on_err_out!(self.worker.lock().unwrap().send(DbMessage::Put(
             file.to_string(),
             dimension,
             render,
+            status,
             dest.to_string(),
         )));
     }
@@ -349,7 +390,7 @@ mod test {
     use npc_fwk::base::Size;
 
     use super::super::RenderParams;
-    use super::Cache;
+    use super::{Cache, CacheItemStatus};
     use crate::catalog;
 
     #[test]
@@ -375,6 +416,7 @@ mod test {
             &file_path.to_string_lossy(),
             160,
             rendering,
+            CacheItemStatus::Ok,
             &thumb_path.to_string_lossy(),
         );
 
