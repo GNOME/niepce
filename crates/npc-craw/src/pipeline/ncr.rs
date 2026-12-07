@@ -264,6 +264,13 @@ impl NcrPipeline {
 
                 let w = roi.width();
                 let h = roi.height();
+                if w == 0 || h == 0 {
+                    err_out!(
+                        "one dimension is 0: w = {w}, h = {h}, this is  likely an image that failed to load."
+                    );
+                    self.set_status(ImageStatus::Error);
+                    return false;
+                }
                 dbg_out!("w = {w}, h = {h}");
 
                 let format = gegl::babl::Format::from_encoding("R'G'B' u8");

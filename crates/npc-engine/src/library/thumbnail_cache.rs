@@ -140,18 +140,19 @@ fn get_preview(cache: &Cache, task: &Task, sender: &LcChannel) -> Result<ImageBi
         let filename = filename.to_string();
         let id = task.file.id();
         on_err_out!(processor.send(RenderMsg::GetBitmap(Box::new(move |pix| {
-            if let Ok(pix) = &pix {
-                on_err_out!(pix.save_png(&dest));
-            }
+            let status = if pix.is_ok() {
+                if let Ok(pix) = &pix {
+                    on_err_out!(pix.save_png(&dest));
+                }
+                CacheItemStatus::Ok
+            } else {
+                CacheItemStatus::Error
+            };
             on_err_out!(cache_sender.send(super::previewer::DbMessage::Put(
                 filename.clone(),
                 dimension,
                 rendering.clone(),
-                if pix.is_ok() {
-                    CacheItemStatus::Ok
-                } else {
-                    CacheItemStatus::Error
-                },
+                status,
                 dest.to_string_lossy().to_string(),
             )));
             if let Err(err) = toolkit::thread_context().block_on(sender.send(ImageRendered(
