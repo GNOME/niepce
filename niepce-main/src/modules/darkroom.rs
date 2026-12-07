@@ -229,11 +229,13 @@ impl DarkroomModule {
         if self.is_current_file_id(rendered.id) {
             match &rendered.image {
                 Ok(b) => {
+                    dbg_out!("setting image");
                     self.imagecanvas.set_image(b.clone());
                     self.remove_loading_toast();
                 }
                 Err(err) => {
                     dbg_out!("rendering error {err:?}");
+                    self.imagecanvas.set_image_none();
                     self.rendering_error(err);
                 }
             }
