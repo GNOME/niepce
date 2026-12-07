@@ -230,12 +230,12 @@ impl DarkroomModule {
             match &rendered.image {
                 Ok(b) => {
                     dbg_out!("setting image");
-                    self.imagecanvas.set_image(b.clone());
+                    self.imagecanvas.set_image(Some(b.clone()));
                     self.remove_loading_toast();
                 }
                 Err(err) => {
                     dbg_out!("rendering error {err:?}");
-                    self.imagecanvas.set_image_none();
+                    self.imagecanvas.set_image(None);
                     self.rendering_error(err);
                 }
             }

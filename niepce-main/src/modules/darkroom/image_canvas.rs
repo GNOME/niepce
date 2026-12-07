@@ -53,16 +53,10 @@ impl ImageCanvas {
         glib::Object::new()
     }
 
-    pub fn set_image(&self, image: ImageBitmap) {
+    pub fn set_image(&self, image: Option<ImageBitmap>) {
         let imp = self.imp();
         imp.request_redisplay();
-        imp.image.replace(Some(image));
-        self.queue_draw();
-    }
-
-    pub fn set_image_none(&self) {
-        self.imp().request_redisplay();
-        self.imp().image.replace(None);
+        imp.image.replace(image);
         self.queue_draw();
     }
 }
