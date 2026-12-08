@@ -1304,16 +1304,18 @@ impl CatalogDb {
                 conn,
                 rusqlite::TransactionBehavior::Immediate,
             )?;
-            let mut stmt =
-                tx.prepare_cached(&format!("UPDATE files SET {column}=?1 WHERE id=?2;"))?;
-            for file_id in file_ids {
-                let c = stmt.execute(params![value, file_id])?;
-                if c != 1 {
-                    err_out!("error setting internal metadata");
-                    return Err(Error::InvalidResult);
+            {
+                let mut stmt =
+                    tx.prepare_cached(&format!("UPDATE files SET {column}=?1 WHERE id=?2;"))?;
+                for file_id in file_ids {
+                    let c = stmt.execute(params![value, file_id])?;
+                    if c != 1 {
+                        err_out!("error setting internal metadata");
+                        return Err(Error::InvalidResult);
+                    }
                 }
             }
-            return Ok(());
+            return Ok(tx.commit()?);
         }
         Err(Error::NoSqlDb)
     }
@@ -1409,15 +1411,17 @@ impl CatalogDb {
                     conn,
                     rusqlite::TransactionBehavior::Immediate,
                 )?;
-                let mut stmt =
-                    tx.prepare_cached("UPDATE files SET parent_id = ?1 WHERE id = ?2;")?;
-                for file_id in file_ids {
-                    stmt.execute(params![folder_id, file_id])?;
+                {
+                    let mut stmt =
+                        tx.prepare_cached("UPDATE files SET parent_id = ?1 WHERE id = ?2;")?;
+                    for file_id in file_ids {
+                        stmt.execute(params![folder_id, file_id])?;
+                    }
                 }
+                return Ok(tx.commit()?);
             } else {
                 return Err(Error::NotFound);
             }
-            return Ok(());
         }
         Err(Error::NoSqlDb)
     }
@@ -1604,7 +1608,30 @@ pub(crate) mod test {
     use crate::catalog::filebundle::FileBundle;
     use crate::library::notification::LibNotification;
 
-    use super::{CatalogDb, DB_SCHEMA_VERSION, Error};
+    use super::{CatalogDb, DB_SCHEMA_VERSION, Error, LibFolder, LibraryId};
+
+    /// Add a folder and return it. Failure isn't an option.
+    fn add_folder(catalog: &CatalogDb, name: &str, path: &str) -> LibFolder {
+        let folder_added = catalog.add_folder_into(name.to_string(), Some(path.to_string()), 0);
+        assert!(folder_added.is_ok());
+        folder_added.unwrap()
+    }
+
+    /// Add a bundle with the base `name` into `folder`. Return its
+    /// id.
+    fn add_bundle(catalog: &CatalogDb, folder: LibraryId, name: &str) -> LibraryId {
+        let mut bundle = FileBundle::new();
+        let name = name.to_string();
+        assert!(bundle.add(name.clone() + ".jpg"));
+        assert!(bundle.add(name.clone() + ".raf"));
+
+        let bundle_id = catalog.add_bundle(folder, &bundle);
+        assert!(bundle_id.is_ok());
+        let bundle_id = bundle_id.unwrap();
+        assert!(bundle_id > 0);
+
+        bundle_id
+    }
 
     /// Create a test library. Call this to create an in memory
     /// library.  The optional `path` is to open the catalog on disk
@@ -1783,27 +1810,9 @@ pub(crate) mod test {
 
         let catalog = test_catalog(None);
 
-        let folder_added =
-            catalog.add_folder_into("foo".to_string(), Some("/bar/foo".to_string()), 0);
-        assert!(folder_added.is_ok());
-        let folder_added = folder_added.unwrap();
-
-        let mut bundle0 = FileBundle::new();
-        assert!(bundle0.add("img_0123.jpg"));
-        assert!(bundle0.add("img_0123.raf"));
-
-        let bundle_id = catalog.add_bundle(folder_added.id(), &bundle0);
-        assert!(bundle_id.is_ok());
-        assert!(bundle_id.ok().unwrap() > 0);
-
-        let mut bundle = FileBundle::new();
-        assert!(bundle.add("img_0124.jpg"));
-        assert!(bundle.add("img_0124.raf"));
-
-        let bundle_id = catalog.add_bundle(folder_added.id(), &bundle);
-        assert!(bundle_id.is_ok());
-        let bundle_id = bundle_id.unwrap();
-        assert!(bundle_id > 0);
+        let folder_added = add_folder(&catalog, "foo", "/bar/foo");
+        add_bundle(&catalog, folder_added.id(), "img_0123");
+        let bundle_id = add_bundle(&catalog, folder_added.id(), "img_0124");
 
         // Test setting properties
 
@@ -1979,10 +1988,40 @@ pub(crate) mod test {
     }
 
     #[test]
+    fn test_move_to_folder() {
+        let catalog = test_catalog(None);
+
+        let folder1 = add_folder(&catalog, "foo", "/bar/foo");
+        add_bundle(&catalog, folder1.id(), "img_0123");
+        let bundle_id = add_bundle(&catalog, folder1.id(), "img_0124");
+
+        let content = catalog
+            .get_folder_content(folder1.id())
+            .expect("get folder content");
+        assert_eq!(content.len(), 2);
+
+        let folder2 = add_folder(&catalog, "foo2", "/bar/foo2");
+
+        catalog
+            .move_files_to_folder(&[bundle_id], folder2.id())
+            .expect("move files to folder failed");
+
+        let content = catalog
+            .get_folder_content(folder2.id())
+            .expect("get folder2 content");
+        assert_eq!(content.len(), 1);
+
+        let content = catalog
+            .get_folder_content(folder1.id())
+            .expect("get folder1 content");
+        assert_eq!(content.len(), 1);
+    }
+
+    #[test]
     fn preferences() {
         let catalog = test_catalog(None);
 
-        // Sanity testing.
+        // Smoke testing.
         let dbversion = catalog.get_pref("version", None);
         let verstr = format!("{DB_SCHEMA_VERSION}");
         assert!(matches!(dbversion, Ok(v) if v == verstr));
