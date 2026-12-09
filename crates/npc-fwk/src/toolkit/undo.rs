@@ -130,14 +130,21 @@ impl UndoTransaction {
     }
 }
 
+/// Internal state protected by locks.
+#[derive(Default)]
+struct UndoHistoryState {
+    /// A LIFO queue of the undos
+    undos: VecDeque<UndoTransaction>,
+    /// A LIFO queue of the redo
+    redos: VecDeque<UndoTransaction>,
+}
+
 /// The history of all the transactions.
 /// This is the hear of the undo / redo.
 #[derive(Default)]
 pub struct UndoHistory {
-    /// A LIFO queue of the undos
-    undos: RwLock<VecDeque<UndoTransaction>>,
-    /// A LIFO queue of the redo
-    redos: RwLock<VecDeque<UndoTransaction>>,
+    /// State, locked together for consistency.
+    state: RwLock<UndoHistoryState>,
     /// When the state changed.
     pub signal_changed: Signal<()>,
 }
@@ -146,25 +153,46 @@ impl UndoHistory {
     /// Add the transaction. This clear the redos.
     pub fn add(&self, transaction: UndoTransaction) {
         {
-            self.undos.write().unwrap().push_back(transaction);
-            self.redos.write().unwrap().clear();
+            let mut state = self.state.write().unwrap();
+            state.undos.push_back(transaction);
+            state.redos.clear();
         }
         self.signal_changed.emit(());
     }
 
     pub fn has_undo(&self) -> bool {
-        !self.undos.read().unwrap().is_empty()
+        !self.state.read().unwrap().undos.is_empty()
     }
 
     pub fn has_redo(&self) -> bool {
-        !self.redos.read().unwrap().is_empty()
+        !self.state.read().unwrap().redos.is_empty()
+    }
+
+    pub fn clear(&self) {
+        let changed = {
+            let mut changed = false;
+            let mut state = self.state.write().unwrap();
+            if !state.redos.is_empty() {
+                changed |= true;
+                state.redos.clear();
+            }
+            if !state.undos.is_empty() {
+                changed |= true;
+                state.undos.clear();
+            }
+            changed
+        };
+        if changed {
+            self.signal_changed.emit(());
+        }
     }
 
     /// The name of the next undo operation
     pub fn next_undo(&self) -> String {
-        self.undos
+        self.state
             .read()
             .unwrap()
+            .undos
             .back()
             .map(|t| t.name.to_string())
             .unwrap_or_default()
@@ -172,9 +200,10 @@ impl UndoHistory {
 
     /// The name of the next undo operation
     pub fn next_redo(&self) -> String {
-        self.redos
+        self.state
             .read()
             .unwrap()
+            .redos
             .back()
             .map(|t| t.name.to_string())
             .unwrap_or_default()
@@ -182,12 +211,15 @@ impl UndoHistory {
 
     /// Perform the undo operation
     pub fn undo(&self) {
-        let changed = if let Some(transaction) = self.undos.write().unwrap().pop_back() {
-            transaction.undo();
-            self.redos.write().unwrap().push_back(transaction);
-            true
-        } else {
-            false
+        let changed = {
+            let mut state = self.state.write().unwrap();
+            if let Some(transaction) = state.undos.pop_back() {
+                transaction.undo();
+                state.redos.push_back(transaction);
+                true
+            } else {
+                false
+            }
         };
         if changed {
             self.signal_changed.emit(());
@@ -196,12 +228,15 @@ impl UndoHistory {
 
     /// Perform the redo operation
     pub fn redo(&self) {
-        let changed = if let Some(transaction) = self.redos.write().unwrap().pop_back() {
-            transaction.redo();
-            self.undos.write().unwrap().push_back(transaction);
-            true
-        } else {
-            false
+        let changed = {
+            let mut state = self.state.write().unwrap();
+            if let Some(transaction) = state.redos.pop_back() {
+                transaction.redo();
+                state.undos.push_back(transaction);
+                true
+            } else {
+                false
+            }
         };
         if changed {
             self.signal_changed.emit(());
@@ -266,5 +301,10 @@ mod test {
         assert!(history.has_undo());
         assert!(!history.has_redo());
         assert_eq!(&history.next_undo(), "Run");
+
+        history.undo();
+        history.clear();
+        assert!(!history.has_undo());
+        assert!(!history.has_redo());
     }
 }

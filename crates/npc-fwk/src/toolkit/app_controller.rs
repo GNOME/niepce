@@ -28,6 +28,9 @@ use crate::toolkit::{Configuration, Controller, UndoHistory, UndoTransaction};
 pub trait AppController {
     fn begin_undo(&self, transaction: UndoTransaction);
     fn undo_history(&self) -> &UndoHistory;
+    fn clear_undo_history(&self) {
+        self.undo_history().clear();
+    }
     fn config(&self) -> Arc<Configuration>;
 
     /// Start the controller event loop
