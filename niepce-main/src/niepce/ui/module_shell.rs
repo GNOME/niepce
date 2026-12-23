@@ -452,7 +452,7 @@ impl ModuleShell {
     }
 
     pub fn action_edit_delete(&self) {
-        self.selection_controller.move_to_trash();
+        self.selection_controller.delete_from_view();
     }
 
     fn add_library_module<T: LibraryModule + 'static>(
