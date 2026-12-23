@@ -81,11 +81,10 @@ pub fn remove_files_from_album<T>(
     );
 }
 
-/// Move the `files` `from` folder to the trash.
+/// Remove the `files` `from` folder.
 ///
-/// XXX this shouldn't require to have `from` and instead should
-/// be able to just move to trash.
-pub fn move_files_to_trash<T>(
+/// They get moved to a special Trash folder.
+pub fn remove_files<T>(
     client: &Arc<LibraryClient>,
     app: &Weak<T>,
     from: catalog::LibraryId,
@@ -93,6 +92,8 @@ pub fn move_files_to_trash<T>(
 ) where
     T: AppController,
 {
+    // The trash folder exist so that we can undo the removal of files
+    // from the library.
     let trash_folder = client.trash_id();
     let client_undo = client.clone();
     let client_redo = client.clone();
@@ -101,7 +102,7 @@ pub fn move_files_to_trash<T>(
     let app = Weak::upgrade(app).unwrap();
     npc_fwk::toolkit::undo_do_command(
         &app,
-        &i18n("Move to Trash"),
+        &i18n("Remove images"),
         Box::new(move || {
             client_redo.move_files_to_folder(&files1, from, trash_folder);
             Storage::Void

@@ -317,9 +317,10 @@ impl SelectionController {
         }
     }
 
-    /// Delete the selecton fron the view.
-    /// What delete means depend on the view. In an album it removes from the album
-    /// From a folder it moves to trash.
+    /// Delete the selecton from the view.
+    ///
+    /// What delete means depend on the view. In an album it removes
+    /// from the album From a folder it removes form the catalog.
     pub fn delete_from_view(&self) {
         let selection = self.selection();
         if !selection.is_empty() {
@@ -328,7 +329,7 @@ impl SelectionController {
                     actions::remove_files_from_album(&self.client, &self.app, &selection, id);
                 }
                 ContentView::Folder(from) => {
-                    actions::move_files_to_trash(&self.client, &self.app, from, &selection);
+                    actions::remove_files(&self.client, &self.app, from, &selection);
                 }
                 // XXX handle remove from keyword.
                 _ => {}
