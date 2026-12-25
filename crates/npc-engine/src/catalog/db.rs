@@ -32,7 +32,6 @@ use std::path::{Path, PathBuf};
 use std::result;
 
 use chrono::Utc;
-use num_traits::ToPrimitive;
 use rusqlite::{functions::FunctionFlags, params};
 use thiserror::Error;
 
@@ -349,7 +348,7 @@ impl CatalogDb {
             )
             .unwrap();
             //
-            let trash_type = libfolder::FolderVirtualType::Trash.to_i32().unwrap_or(0);
+            let trash_type = libfolder::FolderVirtualType::Trash as i32;
             conn.execute(
                 "insert into folders (name, locked, virtual, parent_id, path) \
                  values (?1, 1, ?2, 0, '')",
